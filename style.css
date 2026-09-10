@@ -87,3 +87,56 @@ body { font-family: 'Courier New', Courier, monospace; background-color: #0a0a23
     cursor: pointer;
     border-radius: 5px;
 }
+
+/* ===== Design Switchboard additions ===== */
+#panel-toggle {
+    position: fixed; top: 14px; right: 16px; z-index: 1200;
+    background: transparent; color: #00ff00; border: 1px solid #00ff00;
+    border-radius: 6px; font-size: 1.1em; line-height: 1; padding: 6px 10px;
+    cursor: pointer; opacity: .45;
+}
+#panel-toggle:hover { opacity: 1; }
+
+#presenter-panel {
+    background-color: #1b1b32; border: 2px solid #00ff00; border-radius: 10px;
+    padding: 30px 40px; max-width: 720px; text-align: center;
+}
+#presenter-panel h2 { color: #00ff00; text-shadow: 0 0 5px #00ff00; font-size: 2.2em; margin: 0 0 6px; }
+#presenter-panel .sub { margin: 0 0 26px; font-size: 1.05em; color: #b9b9d6; }
+
+#presets { display: flex; gap: 12px; width: 100%; margin-bottom: 26px; }
+.preset {
+    flex: 1; background-color: #0a0a23; color: #ffffff; border: 2px solid #444466;
+    border-radius: 8px; padding: 16px 10px; cursor: pointer; text-align: center;
+    font-family: 'Courier New', Courier, monospace; font-size: 1.05em; line-height: 1.35;
+}
+.preset:hover { border-color: #00ff00; }
+.preset.active { border-color: #00ff00; background-color: #10301a; box-shadow: 0 0 12px rgba(0,255,0,.35); }
+.preset .k {
+    display: block; margin: 0 auto 8px; width: 26px; height: 26px; line-height: 26px;
+    border-radius: 50%; background-color: #00ff00; color: #000; font-weight: bold; font-size: .9em;
+}
+.preset small { display: block; margin-top: 8px; color: #9a9ab8; font-size: .82em; }
+
+#switches { width: 100%; text-align: left; margin-bottom: 26px; }
+#switches label {
+    display: block; padding: 9px 4px; font-size: 1.05em; cursor: pointer;
+    border-bottom: 1px solid #2b2b45;
+}
+#switches input { margin-right: 12px; transform: scale(1.25); accent-color: #00ff00; }
+
+#launch-button {
+    background-color: #00ff00; color: #000; border: none; padding: 16px 34px;
+    font-size: 1.25em; font-family: 'Courier New', Courier, monospace; cursor: pointer;
+    border-radius: 5px; text-transform: uppercase;
+}
+#presenter-panel .hint { margin: 18px 0 0; font-size: .88em; color: #7a7a99; }
+
+#back-to-panel {
+    background-color: transparent; color: #00ff00; border: 1px solid #00ff00;
+    padding: 12px 24px; font-size: 1em; font-family: 'Courier New', Courier, monospace;
+    cursor: pointer; border-radius: 5px; margin-top: 12px; margin-left: 10px;
+}
+
+/* Wrong-persona switch: text too small for the player it was meant for */
+body.small-text .password { font-size: 0.72em; padding: 3px 6px; }

@@ -1,178 +1,237 @@
-// --- 1. GETTING OUR HTML ELEMENTS ---
-const timeLeftDisplay = document.getElementById('time-left');
-const livesLeftDisplay = document.getElementById('lives-left');
-const scoreDisplay = document.getElementById('score');
-const passwordContainer = document.getElementById('password-container');
-const gameOverScreen = document.getElementById('game-over');
-const finalScoreDisplay = document.getElementById('final-score');
-const restartButton = document.getElementById('restart-button');
-const backgroundMusic = document.getElementById('background-music');
-const errorSound = document.getElementById('error-sound');
-const instructionScreen = document.getElementById('instruction-screen');
-const understoodButton = document.getElementById('understood-button');
-const startScreen = document.getElementById('start-screen');
-const startButton = document.getElementById('start-button');
-const gameContainer = document.getElementById('game-container');
-// 新增: 取得反饋彈窗的元素
-const feedbackOverlay = document.getElementById('feedback-modal-overlay');
-const feedbackExplanation = document.getElementById('feedback-explanation');
-const continueButton = document.getElementById('continue-button');
+/* Password Blaster — Design Switchboard
+   One codebase. The switches below are the only difference between the
+   versions shown in the webinar. Content and mechanic never change. */
 
+// --- CONFIG ---------------------------------------------------------------
+const CONFIG = { briefing: true, feedback: true, hud: true, fast: false, small: false };
 
-// --- 2. GAME VARIABLES ---
-let score = 0;
-let lives = 3;
-let timeLeft = 60;
-let gameInterval;
-let timerInterval;
-// 新增: 遊戲是否暫停的狀態旗標
-let isPaused = false;
+const PRESETS = {
+  full:     { briefing: true,  feedback: true,  hud: true, fast: false, small: false },
+  stripped: { briefing: false, feedback: false, hud: true, fast: false, small: false },
+  persona:  { briefing: true,  feedback: true,  hud: true, fast: true,  small: true  },
+};
 
-// --- 3. PASSWORD LISTS ---
-const weakPasswords = [ '123456', 'password', '12345678', 'qwerty', '111111', 'admin', 'pass', '123', 'football', 'starwars', 'letmein', 'p@ssw0rd', 'user', 'guest', '987654321', 'dragon', 'lisa88', 'john1995', 'sunflower' ];
-const strongPasswords = [ 'j#fB&2LzP@9s', '8@qR$zE!t7gY', 'Gk!p9#sA*3nD', 'vU7$mK*zL!2j', 'sW2*rF@eD!9b', '4h&zP@jK!vBq', 'cY8#sL!zP@g9', 'mZ!3kF@rP#s7', 'bT!9zP@jK#v2', 'xR@8sL#kP!gZ' ];
+const TIMING = {
+  normal: { fall: 6000, spawn: 1800 },
+  fast:   { fall: 3200, spawn: 1000 },
+};
 
-// --- 4. GAME LOGIC FUNCTIONS ---
+// --- ELEMENTS -------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const timeLeftDisplay = $('time-left'), livesLeftDisplay = $('lives-left'), scoreDisplay = $('score');
+const passwordContainer = $('password-container'), gameOverScreen = $('game-over');
+const finalScoreDisplay = $('final-score'), restartButton = $('restart-button');
+const backgroundMusic = $('background-music'), errorSound = $('error-sound');
+const instructionScreen = $('instruction-screen'), understoodButton = $('understood-button');
+const startScreen = $('start-screen'), startButton = $('start-button');
+const gameContainer = $('game-container'), gameInfo = $('game-info');
+const feedbackOverlay = $('feedback-modal-overlay'), feedbackExplanation = $('feedback-explanation');
+const continueButton = $('continue-button');
+const panel = $('presenter-panel'), panelToggle = $('panel-toggle');
+const launchButton = $('launch-button'), backToPanel = $('back-to-panel');
+const SW = { briefing: $('sw-briefing'), feedback: $('sw-feedback'), hud: $('sw-hud'),
+             fast: $('sw-fast'), small: $('sw-small') };
 
-// ... showStartScreen, startGame, updateTimer 函數保持不變 ...
-function showStartScreen() { instructionScreen.classList.add('hidden'); startScreen.classList.remove('hidden'); }
-function startGame() {
-    startScreen.classList.add('hidden');
-    gameOverScreen.classList.add('hidden');
-    gameContainer.classList.remove('hidden');
-    score = 0; lives = 3; timeLeft = 60;
-    scoreDisplay.textContent = score;
-    livesLeftDisplay.textContent = lives;
-    timeLeftDisplay.textContent = timeLeft;
-    passwordContainer.innerHTML = '';
-    backgroundMusic.currentTime = 0;
-    backgroundMusic.play().catch(error => console.log("音樂播放失敗:", error));
-    resumeGame(); // 修改: 用 resumeGame 來啟動計時器
+// --- STATE ----------------------------------------------------------------
+let score = 0, lives = 3, timeLeft = 60;
+let gameInterval, timerInterval, isPaused = false;
+
+// --- PASSWORD LISTS -------------------------------------------------------
+const weakPasswords = ['123456','password','12345678','qwerty','111111','admin','pass','123',
+  'football','starwars','letmein','p@ssw0rd','user','guest','987654321','dragon','lisa88',
+  'john1995','sunflower'];
+const strongPasswords = ['j#fB&2LzP@9s','8@qR$zE!t7gY','Gk!p9#sA*3nD','vU7$mK*zL!2j','sW2*rF@eD!9b',
+  '4h&zP@jK!vBq','cY8#sL!zP@g9','mZ!3kF@rP#s7','bT!9zP@jK#v2','xR@8sL#kP!gZ'];
+
+// --- PANEL ----------------------------------------------------------------
+function syncSwitchesFromConfig() {
+  Object.keys(SW).forEach(k => { SW[k].checked = CONFIG[k]; });
 }
-function updateTimer() { if (timeLeft <= 0 || lives <= 0) { endGame(); } else { timeLeft--; timeLeftDisplay.textContent = timeLeft; } }
+function readSwitchesIntoConfig() {
+  Object.keys(SW).forEach(k => { CONFIG[k] = SW[k].checked; });
+}
+function applyPreset(name) {
+  Object.assign(CONFIG, PRESETS[name]);
+  syncSwitchesFromConfig();
+  document.querySelectorAll('.preset').forEach(b =>
+    b.classList.toggle('active', b.dataset.preset === name));
+}
+function showPanel() {
+  stopAllTimers();
+  backgroundMusic.pause();
+  passwordContainer.innerHTML = '';
+  [instructionScreen, startScreen, gameContainer, gameOverScreen].forEach(el => el.classList.add('hidden'));
+  feedbackOverlay.classList.add('hidden');
+  panel.classList.remove('hidden');
+  syncSwitchesFromConfig();
+}
+function applyConfigToPage() {
+  document.body.classList.toggle('small-text', CONFIG.small);
+  gameInfo.classList.toggle('hidden', !CONFIG.hud);
+}
 
+// --- FLOW -----------------------------------------------------------------
+function launch() {
+  readSwitchesIntoConfig();
+  applyConfigToPage();
+  panel.classList.add('hidden');
+  gameOverScreen.classList.add('hidden');
+  if (CONFIG.briefing) {
+    instructionScreen.classList.remove('hidden');
+  } else {
+    showStartScreen();
+  }
+}
+function showStartScreen() {
+  instructionScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+}
+function startGame() {
+  startScreen.classList.add('hidden');
+  gameOverScreen.classList.add('hidden');
+  gameContainer.classList.remove('hidden');
+  applyConfigToPage();
+  score = 0; lives = 3; timeLeft = 60;
+  scoreDisplay.textContent = score;
+  livesLeftDisplay.textContent = lives;
+  timeLeftDisplay.textContent = timeLeft;
+  passwordContainer.innerHTML = '';
+  backgroundMusic.currentTime = 0;
+  backgroundMusic.play().catch(e => console.log('music blocked:', e));
+  resumeGame();
+}
+function updateTimer() {
+  if (timeLeft <= 0 || lives <= 0) { endGame(); }
+  else { timeLeft--; timeLeftDisplay.textContent = timeLeft; }
+}
 
 function createPassword() {
-    if (isPaused) return; // 如果遊戲暫停了，就不要產生新密碼
-    const passwordEl = document.createElement('div');
-    passwordEl.classList.add('password');
-    const isWeak = Math.random() < 0.5;
-    if (isWeak) { passwordEl.textContent = weakPasswords[Math.floor(Math.random() * weakPasswords.length)]; passwordEl.dataset.type = 'weak';
-    } else { passwordEl.textContent = strongPasswords[Math.floor(Math.random() * strongPasswords.length)]; passwordEl.dataset.type = 'strong'; }
-    passwordEl.style.top = '-50px';
-    passwordEl.style.left = Math.random() * 85 + '%';
-    passwordContainer.appendChild(passwordEl);
-
-    setTimeout(() => {
-        if (document.body.contains(passwordEl)) {
-            if (passwordEl.dataset.type === 'weak') {
-                // 修改: 呼叫新的 handleMistake 函數
-                handleMistake('miss', passwordEl.textContent);
-            }
-            passwordEl.remove();
-        }
-    }, 6000);
+  if (isPaused) return;
+  const t = CONFIG.fast ? TIMING.fast : TIMING.normal;
+  const el = document.createElement('div');
+  el.classList.add('password');
+  const isWeak = Math.random() < 0.5;
+  const list = isWeak ? weakPasswords : strongPasswords;
+  el.textContent = list[Math.floor(Math.random() * list.length)];
+  el.dataset.type = isWeak ? 'weak' : 'strong';
+  el.style.top = '-50px';
+  el.style.left = Math.random() * 85 + '%';
+  el.style.animationDuration = (t.fall / 1000) + 's';
+  passwordContainer.appendChild(el);
+  setTimeout(() => {
+    if (document.body.contains(el)) {
+      if (el.dataset.type === 'weak') handleMistake('miss', el.textContent);
+      el.remove();
+    }
+  }, t.fall);
 }
 
 function handlePasswordClick(event) {
-    if (isPaused) return; // 如果遊戲暫停了，點擊無效
-    const clickedEl = event.target;
-    if (clickedEl.classList.contains('password')) {
-        if (clickedEl.dataset.type === 'weak') {
-            const shootSound = new Audio('shoot-sound.mp3');
-            shootSound.play().catch(error => console.log("音效播放失敗:", error));
-            score += 10;
-            scoreDisplay.textContent = score;
-        } else {
-            // 修改: 呼叫新的 handleMistake 函數
-            handleMistake('hit_strong', clickedEl.textContent);
-        }
-        clickedEl.remove();
-    }
+  if (isPaused) return;
+  const el = event.target;
+  if (!el.classList.contains('password')) return;
+  if (el.dataset.type === 'weak') {
+    const shot = new Audio('shoot-sound.mp3');
+    shot.play().catch(e => console.log('sfx blocked:', e));
+    score += 10;
+    scoreDisplay.textContent = score;
+  } else {
+    handleMistake('hit_strong', el.textContent);
+  }
+  el.remove();
 }
 
-// *** 新增: 處理所有錯誤的核心函數 ***
+/* The one place the versions diverge.
+   Feedback ON  : pause, explain why it was a mistake, then continue.
+   Feedback OFF : lose a life and carry on. The player is told they were
+                  wrong, but never told what "wrong" meant. */
 function handleMistake(mistakeType, password) {
-    if (lives <= 0) return; // 如果生命已經沒了，就不用再處理錯誤了
-    
+  if (lives <= 0) return;
+  if (CONFIG.feedback) {
     pauseGame();
     playErrorSoundAndLoseLife();
-    const explanation = getExplanation(mistakeType, password);
-    showFeedbackModal(explanation);
+    showFeedbackModal(getExplanation(mistakeType, password));
+  } else {
+    playErrorSoundAndLoseLife();
+  }
 }
 
-// *** 新增: 根據錯誤類型和密碼產生解釋 ***
 function getExplanation(mistakeType, password) {
-    if (mistakeType === 'hit_strong') {
-        return `You shot a STRONG password: "${password}". Good passwords should be a random mix of letters, numbers, and symbols. Don't shoot these!`;
+  if (mistakeType === 'hit_strong') {
+    return `You shot a STRONG password: "${password}". Good passwords should be a random mix of letters, numbers, and symbols. Don't shoot these!`;
+  }
+  if (mistakeType === 'miss') {
+    if (/^\d+$/.test(password)) {
+      return `You missed the WEAK password: "${password}". This is weak because it only contains numbers.`;
     }
-    if (mistakeType === 'miss') {
-        // 簡單的分析
-        if (/^\d+$/.test(password)) {
-            return `You missed the WEAK password: "${password}". This is weak because it only contains numbers.`;
-        }
-        if (['password', 'qwerty', 'admin', '123456', '12345678'].includes(password)) {
-            return `You missed the WEAK password: "${password}". This is one of the most common and easily hacked passwords in the world!`;
-        }
-        return `You missed the WEAK password: "${password}". This is weak because it's a simple, common word or pattern.`;
+    if (['password','qwerty','admin','123456','12345678'].includes(password)) {
+      return `You missed the WEAK password: "${password}". This is one of the most common and easily hacked passwords in the world!`;
     }
-    return 'A mistake was made. Pay attention to the rules!';
+    return `You missed the WEAK password: "${password}". This is weak because it's a simple, common word or pattern.`;
+  }
+  return 'A mistake was made. Pay attention to the rules!';
 }
 
-// *** 新增: 顯示反饋彈窗 ***
-function showFeedbackModal(explanation) {
-    feedbackExplanation.textContent = explanation;
-    feedbackOverlay.classList.remove('hidden');
+function showFeedbackModal(text) {
+  feedbackExplanation.textContent = text;
+  feedbackOverlay.classList.remove('hidden');
 }
-
-// *** 新增: 暫停遊戲 ***
+function stopAllTimers() { clearInterval(gameInterval); clearInterval(timerInterval); }
 function pauseGame() {
-    isPaused = true;
-    clearInterval(gameInterval);
-    clearInterval(timerInterval);
-    // 讓所有正在移動的密碼動畫暫停
-    document.querySelectorAll('.password').forEach(p => p.style.animationPlayState = 'paused');
+  isPaused = true;
+  stopAllTimers();
+  document.querySelectorAll('.password').forEach(p => p.style.animationPlayState = 'paused');
 }
-
-// *** 新增: 恢復遊戲 ***
 function resumeGame() {
-    isPaused = false;
-    feedbackOverlay.classList.add('hidden'); // 隱藏彈窗
-    gameInterval = setInterval(createPassword, 1800);
-    timerInterval = setInterval(updateTimer, 1000);
-    // 讓所有密碼動畫繼續播放
-    document.querySelectorAll('.password').forEach(p => p.style.animationPlayState = 'running');
+  isPaused = false;
+  feedbackOverlay.classList.add('hidden');
+  const t = CONFIG.fast ? TIMING.fast : TIMING.normal;
+  stopAllTimers();
+  gameInterval = setInterval(createPassword, t.spawn);
+  timerInterval = setInterval(updateTimer, 1000);
+  document.querySelectorAll('.password').forEach(p => p.style.animationPlayState = 'running');
 }
-
 function playErrorSoundAndLoseLife() {
-    if (lives > 0) {
-        errorSound.currentTime = 0;
-        errorSound.play().catch(error => console.log("音效播放失敗:", error));
-        lives--;
-        livesLeftDisplay.textContent = lives;
-    }
-    if (lives <= 0) {
-        // 確保在生命歸零時能正確結束遊戲，即使遊戲是暫停的
-        setTimeout(() => endGame(), 100); 
-    }
+  if (lives > 0) {
+    errorSound.currentTime = 0;
+    errorSound.play().catch(e => console.log('sfx blocked:', e));
+    lives--;
+    livesLeftDisplay.textContent = lives;
+  }
+  if (lives <= 0) setTimeout(() => endGame(), 100);
 }
-
 function endGame() {
-    isPaused = true; // 確保遊戲結束時是暫停狀態
-    clearInterval(gameInterval);
-    clearInterval(timerInterval);
-    backgroundMusic.pause();
-    passwordContainer.innerHTML = '';
-    gameContainer.classList.add('hidden');
-    feedbackOverlay.classList.add('hidden'); // 確保彈窗在遊戲結束時是隱藏的
-    gameOverScreen.classList.remove('hidden');
-    finalScoreDisplay.textContent = score;
+  isPaused = true;
+  stopAllTimers();
+  backgroundMusic.pause();
+  passwordContainer.innerHTML = '';
+  gameContainer.classList.add('hidden');
+  feedbackOverlay.classList.add('hidden');
+  gameOverScreen.classList.remove('hidden');
+  finalScoreDisplay.textContent = score;
 }
 
-// --- 5. EVENT LISTENERS ---
+// --- EVENTS ---------------------------------------------------------------
+document.querySelectorAll('.preset').forEach(b =>
+  b.addEventListener('click', () => applyPreset(b.dataset.preset)));
+launchButton.addEventListener('click', launch);
 understoodButton.addEventListener('click', showStartScreen);
 startButton.addEventListener('click', startGame);
-restartButton.addEventListener('click', () => { isPaused = false; startGame(); }); // 確保重玩時 isPaused 狀態被重置
+restartButton.addEventListener('click', () => { isPaused = false; startGame(); });
+backToPanel.addEventListener('click', showPanel);
 passwordContainer.addEventListener('click', handlePasswordClick);
-// 新增: "繼續遊戲" 按鈕的事件監聽
 continueButton.addEventListener('click', resumeGame);
+panelToggle.addEventListener('click', showPanel);
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'p' || e.key === 'P') { showPanel(); return; }
+  if (e.key === 'Escape') { showPanel(); return; }
+  if (!panel.classList.contains('hidden')) {
+    if (e.key === '1') applyPreset('full');
+    if (e.key === '2') applyPreset('stripped');
+    if (e.key === '3') applyPreset('persona');
+    if (e.key === 'Enter') launch();
+  }
+});
+
+applyPreset('full');
